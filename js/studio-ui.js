@@ -685,13 +685,29 @@
       };
     }
 
-    // --- MODELO: Con/Sin Encendedor + Ventana ---
+    // --- MODELO: Con/Sin Encendedor + Ventana + Cierre de Tapa ---
     const mWith = document.getElementById('drawer-model-with');
     const mNo = document.getElementById('drawer-model-no');
     const mWin = document.getElementById('drawer-model-win');
     if (mWith) mWith.onclick = () => { api.getState().hasPocket = true; api.syncBoxModelUI(); refreshAllUI(); };
     if (mNo) mNo.onclick = () => { api.getState().hasPocket = false; api.syncBoxModelUI(); refreshAllUI(); };
     if (mWin) mWin.onchange = e => { api.getState().hasWindow = e.target.checked; api.syncBoxModelUI(); refreshAllUI(); };
+
+    document.querySelectorAll('.drawer-lock-btn').forEach(btn => {
+      btn.onclick = () => {
+        const mode = btn.dataset.lock;
+        api.getState().lidLock = mode;
+        api.syncBoxModelUI();
+        refreshAllUI();
+        if (window.StudioAudio) window.StudioAudio.playAction('click');
+        const names = {
+          standard: 'Cierre de tapa: Estándar',
+          tuck: 'Cierre: Lengüeta Tuck-Lock (11 mm en tapa)',
+          collar: 'Cierre: Cuello Interno en U (incluido en PDF/SVG)'
+        };
+        api.showToast(names[mode] || '');
+      };
+    });
   }
 
   function applyStudioBackground(colorVal) {
@@ -935,6 +951,25 @@
     if (mWith) mWith.className = st.hasPocket ? activeCls : idleCls;
     if (mNo) mNo.className = !st.hasPocket ? activeCls : idleCls;
     if (mWin) mWin.checked = !!st.hasWindow;
+
+    const lockMode = st.lidLock || 'standard';
+    document.querySelectorAll('.drawer-lock-btn').forEach(btn => {
+      const on = btn.dataset.lock === lockMode;
+      btn.className = `drawer-lock-btn py-1.5 px-1 rounded-lg text-[10px] font-semibold border transition ${
+        on
+          ? 'border-amber-600 bg-amber-600 text-white shadow-sm'
+          : 'border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-700 dark:text-zinc-300 hover:bg-stone-50 dark:hover:bg-zinc-800'
+      }`;
+    });
+    const lockDesc = document.getElementById('drawer-lock-desc');
+    if (lockDesc) {
+      const descs = {
+        standard: 'Tapa flip-top clásica sin traba extra.',
+        tuck: 'Añade lengüeta plegable de 11 mm en la tapa que se traba detrás del frente (imposible que se abra en un bolso).',
+        collar: 'Incluye pieza de Cuello Interno en U (98×28 mm) en la misma hoja A4 para cierre por fricción estilo comercial.'
+      };
+      lockDesc.textContent = descs[lockMode] || descs.standard;
+    }
 
     list.innerHTML = '';
     activeFaces.forEach(f => {
@@ -1389,6 +1424,12 @@
           <button id="ins-fv" class="py-1 rounded-lg bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 border border-stone-200 dark:border-zinc-700 text-[10px] font-semibold" title="Voltear vertical">⇅ V</button>
           <button id="ins-rot90" class="py-1 rounded-lg bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 border border-stone-200 dark:border-zinc-700 text-[10px] font-semibold" title="Girar +90°">↻ 90°</button>
         </div>
+        ${(lyr.type === 'image' || lyr.type === 'sticker') && lyr.img ? `
+          <button id="ins-crop-btn" type="button" class="w-full mt-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl bg-amber-600/15 hover:bg-amber-600 hover:text-white border border-amber-500/40 text-amber-900 dark:text-amber-300 text-[11px] font-bold transition">
+            ${window.StudioIcons ? window.StudioIcons.svg('crop', 'w-3.5 h-3.5') : '✂️'}
+            <span>${lyr.crop ? 'Editar Recorte' : 'Recortar Imagen / Asset'}</span>
+          </button>
+        ` : ''}
       </div>
     `;
 
@@ -1499,6 +1540,20 @@
       applyUpdate();
       renderInspectorPanel();
     };
+
+    const cropBtn = document.getElementById('ins-crop-btn');
+    if (cropBtn && window.StudioCropTool && lyr.img) {
+      cropBtn.onclick = () => {
+        window.StudioCropTool.open(lyr.img, lyr.crop, nextCrop => {
+          api.pushHistory();
+          lyr.crop = nextCrop;
+          applyUpdate();
+          renderInspectorPanel();
+          if (window.StudioAudio) window.StudioAudio.playAction('save');
+          api.showToast(nextCrop ? 'Recorte aplicado' : 'Recorte restablecido');
+        });
+      };
+    }
 
     if (lyr.type === 'text') {
       document.getElementById('ins-text-val').oninput = e => { lyr.text = e.target.value; lyr.name = lyr.text.slice(0, 22); applyUpdate(); renderLayersPanel(); };

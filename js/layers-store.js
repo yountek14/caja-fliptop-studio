@@ -170,8 +170,10 @@
     if (layer.type === 'sticker' && layer.img) {
       const iw = layer.img.naturalWidth || layer.img.width || 100;
       const ih = layer.img.naturalHeight || layer.img.height || 100;
+      const cw = layer.crop ? Math.max(1, (layer.crop[2] - layer.crop[0]) * iw) : iw;
+      const ch = layer.crop ? Math.max(1, (layer.crop[3] - layer.crop[1]) * ih) : ih;
       const targetW = Math.min(faceWpx, faceHpx) * ((layer.scale || 55) / 100);
-      const ratio = ih / Math.max(1, iw);
+      const ratio = ch / Math.max(1, cw);
       return { dw: targetW * sx, dh: targetW * ratio * sy };
     }
     if (layer.type === 'text') {
@@ -229,18 +231,24 @@
         }
       } else if (layer.type === 'sticker' && layer.img) {
         const { dw, dh } = getLayerDrawSize(layer, c.width, c.height);
+        const iw = layer.img.naturalWidth || layer.img.width || 100;
+        const ih = layer.img.naturalHeight || layer.img.height || 100;
+        const sx = layer.crop ? layer.crop[0] * iw : 0;
+        const sy = layer.crop ? layer.crop[1] * ih : 0;
+        const sw = layer.crop ? Math.max(1, (layer.crop[2] - layer.crop[0]) * iw) : iw;
+        const sh = layer.crop ? Math.max(1, (layer.crop[3] - layer.crop[1]) * ih) : ih;
         if (layer.tintEnabled && layer.tintColor) {
           const tc = document.createElement('canvas');
           tc.width = Math.max(2, Math.round(dw));
           tc.height = Math.max(2, Math.round(dh));
           const tctx = tc.getContext('2d');
-          tctx.drawImage(layer.img, 0, 0, tc.width, tc.height);
+          tctx.drawImage(layer.img, sx, sy, sw, sh, 0, 0, tc.width, tc.height);
           tctx.globalCompositeOperation = 'source-in';
           tctx.fillStyle = layer.tintColor;
           tctx.fillRect(0, 0, tc.width, tc.height);
           ctx.drawImage(tc, -dw / 2, -dh / 2, dw, dh);
         } else {
-          ctx.drawImage(layer.img, -dw / 2, -dh / 2, dw, dh);
+          ctx.drawImage(layer.img, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
         }
       } else if (layer.type === 'text') {
         ctx.scale(layer.scaleX ?? 1, layer.scaleY ?? 1);

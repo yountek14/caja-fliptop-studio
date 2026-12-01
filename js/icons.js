@@ -63,7 +63,8 @@
     'eyedropper': `<path d="m19 5-2-2a2.1 2.1 0 0 0-3 0l-2.5 2.5 5 5L19 8a2.1 2.1 0 0 0 0-3Z" fill="currentColor" fill-opacity="0.22"/><path d="m11.5 5.5 5 5-8 8H5v-3.5l8-8Z" fill="currentColor" fill-opacity="0.12"/><path d="M3 21h4"/>`,
     'video': `<rect x="3" y="6" width="13" height="12" rx="2" fill="currentColor" fill-opacity="0.15"/><path d="m16 10 5-3v10l-5-3v-4Z" fill="currentColor" fill-opacity="0.2"/>`,
     'camera': `<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" fill="currentColor" fill-opacity="0.14"/><circle cx="12" cy="14" r="3.2" fill="currentColor" fill-opacity="0.25"/>`,
-    'help': `<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.14"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.8c0 1.6-2.3 2.1-2.3 3.4"/><circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none"/>`
+    'help': `<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.14"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.8c0 1.6-2.3 2.1-2.3 3.4"/><circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none"/>`,
+    'precision': `<circle cx="12" cy="12" r="7" fill="currentColor" fill-opacity="0.12"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>`
   };
 
   function svg(name, cls = 'w-4 h-4') {

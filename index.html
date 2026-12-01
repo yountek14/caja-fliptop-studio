@@ -20,14 +20,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Oswald:wght@500;700&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="js/icons.js?v=3.2.2"></script>
+  <script src="js/icons.js?v=3.2.3"></script>
   <script src="js/audio-engine.js?v=3.2.2"></script>
   <script src="js/layers-store.js?v=3.2.2"></script>
   <script src="js/color-wheel.js?v=3.2.2"></script>
   <script src="js/studio-canvas.js?v=3.2.2"></script>
-  <script src="js/studio-3d-edit.js?v=3.2.2"></script>
+  <script src="js/studio-3d-edit.js?v=3.2.3"></script>
   <script src="js/mockup-export.js?v=3.2.2"></script>
-  <script src="js/studio-ui.js?v=3.2.2"></script>
+  <script src="js/studio-ui.js?v=3.2.3"></script>
 
   <style>
     :root {
@@ -474,14 +474,23 @@
               <button id="rblx-paint-all-btn" type="button" title="Pintar toda la caja con este color" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600/15 hover:bg-amber-600 hover:text-white text-amber-800 dark:text-amber-300 text-[11px] font-bold transition"><span data-icon="paint-all" data-size="w-[18px] h-[18px]"></span><span>Toda</span></button>
             </div>
 
-            <!-- Snap / Incrementos estilo Model Tab -->
+            <!-- Snap / Incrementos estilo Model Tab + Botón Precisión Milimétrica (P) -->
             <div class="flex items-center gap-2 px-2 py-0.5 rounded-lg bg-stone-50 dark:bg-zinc-800/60 border border-stone-200/80 dark:border-zinc-700/80 text-[10px]">
+              <button id="rblx-precision-btn" type="button" title="Modo Precisión Milimétrica: sensibilidad 0.25x + pasos decimales en Mover, Escalar y Rotar (Tecla P)"
+                class="flex items-center gap-1 px-2 py-0.5 rounded-md border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-600 dark:text-zinc-300 hover:border-emerald-500 font-bold transition">
+                <span data-icon="precision" data-size="w-3.5 h-3.5"></span><span>Precisión</span> <kbd class="opacity-60 text-[9px]">P</kbd>
+              </button>
+
+              <span class="text-stone-300 dark:text-zinc-700">|</span>
+
               <label class="flex items-center gap-1 cursor-pointer">
                 <input id="rblx-snap-move-chk" type="checkbox" checked class="w-3.5 h-3.5 accent-amber-600 rounded" />
                 <span class="font-semibold text-stone-600 dark:text-zinc-300">Mover</span>
               </label>
               <select id="rblx-snap-move-val" class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 rounded px-1 py-0.5 text-[10px] font-semibold">
                 <option value="0">Libre</option>
+                <option value="0.2">0.2 mm</option>
+                <option value="0.5">0.5 mm</option>
                 <option value="1" selected>1 mm</option>
                 <option value="2">2 mm</option>
                 <option value="5">5 mm</option>
@@ -495,6 +504,9 @@
               </label>
               <select id="rblx-snap-rot-val" class="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 rounded px-1 py-0.5 text-[10px] font-semibold">
                 <option value="0">Libre</option>
+                <option value="0.5">0.5°</option>
+                <option value="1">1°</option>
+                <option value="2">2°</option>
                 <option value="5">5°</option>
                 <option value="15" selected>15°</option>
                 <option value="45">45°</option>
@@ -1136,6 +1148,7 @@
       <div>
         <div class="text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-1">Vista y Guías</div>
         <div class="space-y-1 text-stone-600 dark:text-zinc-300">
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Modo Precisión milimétrica (0.25×)</span><kbd class="font-mono font-bold text-emerald-600 dark:text-emerald-300">P</kbd></div>
           <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Mostrar / Ocultar pliegues azules y naranjas</span><kbd class="font-mono font-bold text-stone-900 dark:text-sky-300">L</kbd></div>
           <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Saltar Snap (mover / rotar libre)</span><kbd class="font-mono font-bold">Mantener Alt</kbd></div>
           <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Girar cámara 3D / Zoom</span><kbd class="font-mono font-bold">Clic der / Rueda</kbd></div>

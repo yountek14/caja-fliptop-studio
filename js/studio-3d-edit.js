@@ -15,7 +15,8 @@
 
   const state3D = {
     active: false,
-    tool: 'move',           // 'select' | 'move' | 'scale' | 'rotate'
+    tool: 'move',           // 'select' | 'move' | 'scale' | 'rotate' | 'bucket'
+    precisionMode: false,   // true = sensibilidad 0.25x + pasos decimales milimétricos
     snapMoveEnabled: true,
     snapMoveMm: 1,          // 0 (libre), 1, 2, 5 mm
     snapRotEnabled: true,
@@ -398,6 +399,11 @@
       };
     });
 
+    const precBtn = document.getElementById('rblx-precision-btn');
+    if (precBtn) {
+      precBtn.onclick = () => togglePrecisionMode();
+    }
+
     const snapMChk = document.getElementById('rblx-snap-move-chk');
     const snapMSel = document.getElementById('rblx-snap-move-val');
     const snapRChk = document.getElementById('rblx-snap-rot-chk');
@@ -494,6 +500,18 @@
     });
   }
 
+  function togglePrecisionMode(forceVal) {
+    state3D.precisionMode = typeof forceVal === 'boolean' ? forceVal : !state3D.precisionMode;
+    syncOverlayUI();
+    window.dispatchEvent(new CustomEvent('studio:precision-changed', { detail: state3D.precisionMode }));
+    if (window.StudioAudio) window.StudioAudio.playAction('click');
+    if (api && api.showToast) {
+      api.showToast(state3D.precisionMode
+        ? 'Modo Precisión ACTIVO (0.25× · 0.2 mm · 0.5°)'
+        : 'Modo Precisión desactivado (normal)');
+    }
+  }
+
   function setupKeyboardTools() {
     window.addEventListener('keydown', e => {
       if (!isEditingActive()) return;
@@ -505,12 +523,22 @@
       else if (e.key === '3') { setTool('scale'); if (window.StudioAudio) window.StudioAudio.playAction('click'); }
       else if (e.key === '4') { setTool('rotate'); if (window.StudioAudio) window.StudioAudio.playAction('click'); }
       else if (e.key === '5') { setTool('bucket'); if (window.StudioAudio) window.StudioAudio.playAction('click'); }
+      else if (e.key.toLowerCase() === 'p') { togglePrecisionMode(); }
     });
   }
 
   function syncOverlayUI() {
     const bar = document.getElementById('studio-3d-ribbon');
     if (bar) bar.classList.toggle('hidden', !state3D.active);
+
+    const precBtn = document.getElementById('rblx-precision-btn');
+    if (precBtn) {
+      precBtn.className = `flex items-center gap-1 px-2 py-0.5 rounded-md border font-bold transition ${
+        state3D.precisionMode
+          ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
+          : 'border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-stone-600 dark:text-zinc-300 hover:border-emerald-500'
+      }`;
+    }
 
     document.querySelectorAll('.rblx-tool-btn').forEach(btn => {
       const active = btn.dataset.rtool === state3D.tool;
@@ -896,21 +924,26 @@
           }
         }
 
-        const dxMm = (pt.x - state3D.dragStartLocal.x) * dirX;
-        const dyMm = (pt.z - state3D.dragStartLocal.z) * dirZ;
+        const sens = state3D.precisionMode ? 0.25 : 1;
+        const dxMm = (pt.x - state3D.dragStartLocal.x) * dirX * sens;
+        const dyMm = (pt.z - state3D.dragStartLocal.z) * dirZ * sens;
 
         let nxMm = (state3D.dragStartLayer.x / 100) * f.w + (state3D.dragMode === 'moveY' ? 0 : dxMm);
         let nyMm = (state3D.dragStartLayer.y / 100) * f.h + (state3D.dragMode === 'moveX' ? 0 : dyMm);
 
-        // Snap a incrementos en mm (estilo Roblox Studio)
-        if (state3D.snapMoveEnabled && state3D.snapMoveMm > 0 && !e.altKey) {
-          nxMm = Math.round(nxMm / state3D.snapMoveMm) * state3D.snapMoveMm;
-          nyMm = Math.round(nyMm / state3D.snapMoveMm) * state3D.snapMoveMm;
+        // Snap a incrementos en mm (en Modo Precisión usa 0.2 mm si el snap estaba en >= 1 mm)
+        const effMoveSnap = state3D.precisionMode
+          ? (state3D.snapMoveMm > 0 ? Math.min(state3D.snapMoveMm, 0.2) : 0)
+          : state3D.snapMoveMm;
+        if (state3D.snapMoveEnabled && effMoveSnap > 0 && !e.altKey) {
+          nxMm = Math.round(nxMm / effMoveSnap) * effMoveSnap;
+          nyMm = Math.round(nyMm / effMoveSnap) * effMoveSnap;
         }
 
-        // Imán al centro exacto (0,0)
-        const snappedX = Math.abs(nxMm) < 1.2 && state3D.dragMode !== 'moveY';
-        const snappedY = Math.abs(nyMm) < 1.2 && state3D.dragMode !== 'moveX';
+        // Imán al centro exacto (0,0) (umbral más fino en Modo Precisión)
+        const centerThresh = state3D.precisionMode ? 0.35 : 1.2;
+        const snappedX = Math.abs(nxMm) < centerThresh && state3D.dragMode !== 'moveY';
+        const snappedY = Math.abs(nyMm) < centerThresh && state3D.dragMode !== 'moveX';
         if (snappedX) nxMm = 0;
         if (snappedY) nyMm = 0;
         if ((snappedX && !state3D.lastSnapX) || (snappedY && !state3D.lastSnapY)) {
@@ -940,15 +973,20 @@
         const oppX = -sx * (startW / 2);
         const oppY = -sy * (startH / 2);
 
-        // Proyección sobre la diagonal desde la esquina opuesta
+        // Proyección sobre la diagonal desde la esquina opuesta (con sensibilidad 0.25x en Modo Precisión)
         const diagX = sx * startW;
         const diagY = sy * startH;
         const diagLenSq = Math.max(1, diagX * diagX + diagY * diagY);
-        const ratio = Math.max(0.1, ((curLocalX - oppX) * diagX + (curLocalY - oppY) * diagY) / diagLenSq);
+        const rawRatio = Math.max(0.1, ((curLocalX - oppX) * diagX + (curLocalY - oppY) * diagY) / diagLenSq);
+        const sens = state3D.precisionMode ? 0.25 : 1;
+        const ratio = Math.max(0.1, 1 + (rawRatio - 1) * sens);
 
         const minS = lyr.type === 'sticker' ? 5 : 10;
         const maxS = 300;
-        const nextScale = Math.max(minS, Math.min(maxS, Math.round(state3D.dragStartLayer.scale * ratio)));
+        const rawScale = state3D.dragStartLayer.scale * ratio;
+        const nextScale = state3D.precisionMode
+          ? Math.max(minS, Math.min(maxS, Math.round(rawScale * 5) / 5)) // paso 0.2%
+          : Math.max(minS, Math.min(maxS, Math.round(rawScale)));
         if (nextScale !== lyr.scale) {
           const actualRatio = nextScale / Math.max(1, state3D.dragStartLayer.scale);
           const shiftLocalX = sx * startW * (actualRatio - 1) / 2;
@@ -974,13 +1012,15 @@
         const curLocalX = vdx * Math.cos(-rotRad) - vdy * Math.sin(-rotRad);
         const curLocalY = vdx * Math.sin(-rotRad) + vdy * Math.cos(-rotRad);
         const sign = state3D.dragSign || 1;
+        const sens = state3D.precisionMode ? 0.25 : 1;
 
         if (state3D.dragMode === 'scaleX') {
           const startW = state3D.dragStartDw;
           const oppEdge = -sign * (startW / 2);
-          const newW = Math.max(4, sign * (curLocalX - oppEdge));
+          const rawW = Math.max(4, sign * (curLocalX - oppEdge));
+          const newW = Math.max(4, startW + (rawW - startW) * sens);
           const baseSX = state3D.dragStartLayer.scaleX ?? 1;
-          const nextSX = Math.max(0.2, Math.min(4.0, Math.round(baseSX * (newW / startW) * 100) / 100));
+          const nextSX = Math.max(0.2, Math.min(4.0, Math.round(baseSX * (newW / startW) * 1000) / 1000));
           const actualNewW = startW * (nextSX / baseSX);
           const shiftLocalX = sign * (actualNewW - startW) / 2;
           const shiftMmX = shiftLocalX * Math.cos(rotRad);
@@ -998,9 +1038,10 @@
         } else {
           const startH = state3D.dragStartDh;
           const oppEdge = -sign * (startH / 2);
-          const newH = Math.max(4, sign * (curLocalY - oppEdge));
+          const rawH = Math.max(4, sign * (curLocalY - oppEdge));
+          const newH = Math.max(4, startH + (rawH - startH) * sens);
           const baseSY = state3D.dragStartLayer.scaleY ?? 1;
-          const nextSY = Math.max(0.2, Math.min(4.0, Math.round(baseSY * (newH / startH) * 100) / 100));
+          const nextSY = Math.max(0.2, Math.min(4.0, Math.round(baseSY * (newH / startH) * 1000) / 1000));
           const actualNewH = startH * (nextSY / baseSY);
           const shiftLocalY = sign * (actualNewH - startH) / 2;
           const shiftMmX = -shiftLocalY * Math.sin(rotRad);
@@ -1019,13 +1060,20 @@
       } else if (state3D.dragMode === 'rotate') {
         const center = facePctToLocal(f, state3D.dragStartLayer.x, state3D.dragStartLayer.y);
         const curAngle = Math.atan2((pt.x - center.lx) * dirX, (pt.z - center.lz) * dirZ);
-        let deg = (state3D.dragStartLayer.rot || 0) + ((curAngle - state3D.dragStartAngle) * 180) / Math.PI;
+        let deltaDeg = ((curAngle - state3D.dragStartAngle) * 180) / Math.PI;
+        // Normalizar delta a [-180..180] para evitar saltos al cruzar ±180°
+        deltaDeg = ((deltaDeg + 180) % 360 + 360) % 360 - 180;
+        const sens = state3D.precisionMode ? 0.25 : 1;
+        let deg = (state3D.dragStartLayer.rot || 0) + deltaDeg * sens;
         deg = ((deg + 180) % 360 + 360) % 360 - 180;
 
-        if (state3D.snapRotEnabled && state3D.snapRotDeg > 0 && !e.altKey) {
-          deg = Math.round(deg / state3D.snapRotDeg) * state3D.snapRotDeg;
+        const effRotSnap = state3D.precisionMode
+          ? (state3D.snapRotDeg > 0 ? Math.min(state3D.snapRotDeg, 0.5) : 0)
+          : state3D.snapRotDeg;
+        if (state3D.snapRotEnabled && effRotSnap > 0 && !e.altKey) {
+          deg = Math.round(deg / effRotSnap) * effRotSnap;
         }
-        const rounded = Math.round(deg);
+        const rounded = state3D.precisionMode ? Math.round(deg * 2) / 2 : Math.round(deg);
         if (rounded !== lyr.rot) {
           lyr.rot = rounded;
           if (window.StudioAudio) {
@@ -1033,7 +1081,7 @@
               window.StudioAudio.playSnap();
               state3D.lastSnapRot = rounded;
             } else {
-              window.StudioAudio.onRotateChange(rounded, 5);
+              window.StudioAudio.onRotateChange(rounded, state3D.precisionMode ? 2 : 5);
             }
           }
           const contTouched = syncCoplanarContinuations(f, lyr);
@@ -1094,6 +1142,8 @@
     setActive,
     setTool,
     getTool: () => state3D.tool,
+    togglePrecisionMode,
+    isPrecisionMode: () => state3D.precisionMode,
     rebuildGizmo,
     syncOverlayUI,
     syncCoplanarContinuations,

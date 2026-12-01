@@ -36,6 +36,7 @@
     setupPiPControls();
     setupKeyboardShortcuts();
     window.addEventListener('studio:history-changed', syncUndoRedoButtons);
+    window.addEventListener('studio:precision-changed', () => renderInspectorPanel());
 
     // Hidratar íconos SVG personalizados y sincronizar audio
     if (window.StudioIcons) window.StudioIcons.hydrate(document);
@@ -1311,36 +1312,72 @@
       `;
     }
 
+    const isFine = !!(window.Studio3DEdit && window.Studio3DEdit.isPrecisionMode && window.Studio3DEdit.isPrecisionMode());
+    const fmtVal = v => (isFine ? Number(v).toFixed(1) : Math.round(v));
+    const stepPos = isFine ? 0.2 : 1;
+    const stepScale = isFine ? 0.5 : 1;
+    const stepRot = isFine ? 0.5 : 1;
+    const nudgeBtnCls = 'ins-nudge w-5 h-5 rounded bg-stone-200/80 dark:bg-zinc-800 hover:bg-amber-500 hover:text-white text-[11px] font-bold leading-none transition';
+
     box.innerHTML = `
       ${extraHtml}
+      ${isFine ? `<div class="mb-2 px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 flex items-center justify-between"><span>🎯 Modo Precisión activo</span><span>±0.2 / ±0.5°</span></div>` : ''}
       <div class="space-y-2 text-[11px] text-stone-600 dark:text-zinc-400">
         <label class="block">
-          <div class="flex justify-between"><span>Tamaño / Escala</span><span id="ins-scale-v" class="font-bold text-amber-700 dark:text-amber-300">${Math.round(lyr.scale)}%</span></div>
-          <input id="ins-scale" type="range" min="${minS}" max="${maxS}" step="1" value="${Math.round(lyr.scale)}" class="w-full" />
+          <div class="flex items-center justify-between mb-0.5">
+            <span>Tamaño / Escala</span>
+            <div class="flex items-center gap-1">
+              <button type="button" data-prop="scale" data-delta="${-stepScale}" class="${nudgeBtnCls}">−</button>
+              <span id="ins-scale-v" class="font-bold text-amber-700 dark:text-amber-300 w-10 text-center">${fmtVal(lyr.scale)}%</span>
+              <button type="button" data-prop="scale" data-delta="${stepScale}" class="${nudgeBtnCls}">+</button>
+            </div>
+          </div>
+          <input id="ins-scale" type="range" min="${minS}" max="${maxS}" step="${stepScale}" value="${lyr.scale}" class="w-full" />
         </label>
         <div class="grid grid-cols-2 gap-2">
           <label class="block">
             <div class="flex justify-between"><span>Ancho (X)</span><span id="ins-sx-v">${Math.round((lyr.scaleX ?? 1) * 100)}%</span></div>
-            <input id="ins-sx" type="range" min="25" max="300" step="1" value="${Math.round((lyr.scaleX ?? 1) * 100)}" class="w-full" />
+            <input id="ins-sx" type="range" min="20" max="400" step="${stepScale}" value="${Math.round((lyr.scaleX ?? 1) * 100)}" class="w-full" />
           </label>
           <label class="block">
             <div class="flex justify-between"><span>Alto (Y)</span><span id="ins-sy-v">${Math.round((lyr.scaleY ?? 1) * 100)}%</span></div>
-            <input id="ins-sy" type="range" min="25" max="300" step="1" value="${Math.round((lyr.scaleY ?? 1) * 100)}" class="w-full" />
+            <input id="ins-sy" type="range" min="20" max="400" step="${stepScale}" value="${Math.round((lyr.scaleY ?? 1) * 100)}" class="w-full" />
           </label>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <label class="block">
-            <div class="flex justify-between"><span>Pos X</span><span id="ins-x-v">${Math.round(lyr.x)}</span></div>
-            <input id="ins-x" type="range" min="-100" max="100" step="1" value="${Math.round(lyr.x)}" class="w-full" />
+            <div class="flex items-center justify-between mb-0.5">
+              <span>Pos X</span>
+              <div class="flex items-center gap-0.5">
+                <button type="button" data-prop="x" data-delta="${-stepPos}" class="${nudgeBtnCls}">−</button>
+                <span id="ins-x-v" class="w-7 text-center">${fmtVal(lyr.x)}</span>
+                <button type="button" data-prop="x" data-delta="${stepPos}" class="${nudgeBtnCls}">+</button>
+              </div>
+            </div>
+            <input id="ins-x" type="range" min="-120" max="120" step="${stepPos}" value="${lyr.x}" class="w-full" />
           </label>
           <label class="block">
-            <div class="flex justify-between"><span>Pos Y</span><span id="ins-y-v">${Math.round(lyr.y)}</span></div>
-            <input id="ins-y" type="range" min="-100" max="100" step="1" value="${Math.round(lyr.y)}" class="w-full" />
+            <div class="flex items-center justify-between mb-0.5">
+              <span>Pos Y</span>
+              <div class="flex items-center gap-0.5">
+                <button type="button" data-prop="y" data-delta="${-stepPos}" class="${nudgeBtnCls}">−</button>
+                <span id="ins-y-v" class="w-7 text-center">${fmtVal(lyr.y)}</span>
+                <button type="button" data-prop="y" data-delta="${stepPos}" class="${nudgeBtnCls}">+</button>
+              </div>
+            </div>
+            <input id="ins-y" type="range" min="-120" max="120" step="${stepPos}" value="${lyr.y}" class="w-full" />
           </label>
         </div>
         <label class="block">
-          <div class="flex justify-between"><span>Rotación</span><span id="ins-rot-v">${Math.round(lyr.rot || 0)}°</span></div>
-          <input id="ins-rot" type="range" min="-180" max="180" step="1" value="${Math.round(lyr.rot || 0)}" class="w-full" />
+          <div class="flex items-center justify-between mb-0.5">
+            <span>Rotación</span>
+            <div class="flex items-center gap-1">
+              <button type="button" data-prop="rot" data-delta="${-stepRot}" class="${nudgeBtnCls}">−</button>
+              <span id="ins-rot-v" class="w-10 text-center">${fmtVal(lyr.rot || 0)}°</span>
+              <button type="button" data-prop="rot" data-delta="${stepRot}" class="${nudgeBtnCls}">+</button>
+            </div>
+          </div>
+          <input id="ins-rot" type="range" min="-180" max="180" step="${stepRot}" value="${lyr.rot || 0}" class="w-full" />
         </label>
         <label class="block">
           <div class="flex justify-between"><span>Opacidad</span><span id="ins-op-v">${Math.round((lyr.opacity ?? 1) * 100)}%</span></div>
@@ -1362,6 +1399,33 @@
       if (window.StudioCanvas && studioSubMode !== 'edit3d') window.StudioCanvas.render();
       if (window.Studio3DEdit && studioSubMode === 'edit3d') window.Studio3DEdit.rebuildGizmo();
     };
+
+    // Eventos de micro-botones +/- para ajuste milimétrico exacto
+    box.querySelectorAll('.ins-nudge').forEach(btn => {
+      btn.onclick = e => {
+        e.preventDefault();
+        api.pushHistory();
+        const prop = btn.dataset.prop;
+        const delta = parseFloat(btn.dataset.delta);
+        if (prop === 'scale') {
+          lyr.scale = Math.max(minS, Math.min(maxS, Math.round(((lyr.scale || 100) + delta) * 10) / 10));
+          if (window.StudioAudio) window.StudioAudio.onScaleChange(lyr.scale, minS, maxS, 0.2);
+        } else if (prop === 'x') {
+          lyr.x = Math.max(-180, Math.min(180, Math.round(((lyr.x || 0) + delta) * 10) / 10));
+          if (window.StudioAudio) window.StudioAudio.playAction('click');
+        } else if (prop === 'y') {
+          lyr.y = Math.max(-180, Math.min(180, Math.round(((lyr.y || 0) + delta) * 10) / 10));
+          if (window.StudioAudio) window.StudioAudio.playAction('click');
+        } else if (prop === 'rot') {
+          let r = ((lyr.rot || 0) + delta + 180) % 360;
+          if (r < 0) r += 360;
+          lyr.rot = Math.round((r - 180) * 10) / 10;
+          if (window.StudioAudio) window.StudioAudio.playAction('click');
+        }
+        applyUpdate();
+        renderInspectorPanel();
+      };
+    });
 
     // Eventos de Escala con SONIDO DINÁMICO ("dots" subiendo/bajando tono)
     const sSlider = document.getElementById('ins-scale');
@@ -1588,7 +1652,8 @@
         return;
       }
 
-      const step = e.shiftKey ? 0.5 : 2;
+      const fineArrow = !!(window.Studio3DEdit && window.Studio3DEdit.isPrecisionMode && window.Studio3DEdit.isPrecisionMode());
+      const step = fineArrow ? 0.2 : (e.shiftKey ? 0.5 : 2);
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
         e.preventDefault();
         if (e.key === 'ArrowLeft') lyr.x = Math.max(-100, lyr.x - step);

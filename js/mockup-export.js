@@ -40,7 +40,11 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, outW, outH);
 
-    // Render auxiliar a 800×800 por ángulo
+    // Render auxiliar a 760×760 por ángulo con fondo acorde al estilo elegido (oscuro o claro)
+    const shotBgHex = style === 'light' ? 0xf2ece2 : 0x161822;
+    if (scene.background) scene.background.setHex(shotBgHex);
+    if (scene.fog && scene.fog.color) scene.fog.color.setHex(shotBgHex);
+
     const shotW = 760, shotH = 760;
     renderer.setSize(shotW, shotH, false);
     camera.aspect = shotW / shotH;
@@ -97,7 +101,8 @@
     // Restaurar escena original
     state.fold = prevFold;
     state.lidOpen = prevLid;
-    if (prevBg) scene.background.copy(prevBg);
+    if (prevBg && scene.background) scene.background.copy(prevBg);
+    if (prevBg && scene.fog && scene.fog.color) scene.fog.color.copy(prevBg);
     scene.fog = prevFog;
     renderer.setSize(prevSize.x, prevSize.y, false);
     camera.aspect = Math.max(0.1, prevSize.x / Math.max(1, prevSize.y));
@@ -134,7 +139,13 @@
     }
 
     isRecording360 = true;
-    if (showToast) showToast('Grabando video 360° (5.5 s)... no cierres la pestaña');
+    const recBtn = document.getElementById('export-video-360');
+    const prevBtnHtml = recBtn ? recBtn.innerHTML : null;
+    if (recBtn) recBtn.disabled = true;
+    // Bloquear interferencia del mouse mientras graba
+    const prevPointerEvents = renderer.domElement.style.pointerEvents;
+    renderer.domElement.style.pointerEvents = 'none';
+    if (showToast) showToast('Grabando video 360° (5.5 s)...');
 
     const prevFold = state.fold;
     const prevLid = state.lidOpen;
@@ -194,6 +205,11 @@
       if (setFoldAndRender) setFoldAndRender();
 
       isRecording360 = false;
+      renderer.domElement.style.pointerEvents = prevPointerEvents || '';
+      if (recBtn && prevBtnHtml !== null) {
+        recBtn.innerHTML = prevBtnHtml;
+        recBtn.disabled = false;
+      }
       if (window.StudioAudio) window.StudioAudio.playAction('save');
       if (showToast) showToast(`Video 360° descargado (.${ext})`);
     };
@@ -215,6 +231,7 @@
 
     function step(now) {
       const p = Math.min(1, (now - t0) / durationMs);
+      if (recBtn) recBtn.textContent = `⏺ Grabando 360°... ${Math.round(p * 100)}%`;
       const angle = startTheta + p * Math.PI * 2;
       orbit.theta = angle;
       orbit.desiredTheta = angle;

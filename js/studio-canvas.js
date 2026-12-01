@@ -539,34 +539,13 @@
 
   /**
    * En modo Frente Continuo, sincroniza una capa editada sobre front (62 mm)
-   * también como espejo posicionado en lidFront (26 mm) para que el arte cruce la tapa sin cortes.
+   * usando el mismo motor unificado `wrap_` de Studio3DEdit para evitar espejos duplicados.
    */
   function syncContinuousIfNeeded(metrics, layer) {
     if (!metrics.isContinuous) return;
-    const [fLid, fBody] = metrics.faces;
-    window.StudioLayers.ensureFaceLayers(fLid);
-    const mirrorId = `cont_${layer.id}`;
-    let twin = fLid.layers.find(l => l.id === mirrorId);
-    // Convertir coordenada Y desde centro de body (h=62) al centro de lid (h=26)
-    // Distancia entre centros = (62/2 + 26/2) = 44 mm
-    const yMmFromBodyCenter = (layer.y / 100) * 62;
-    const yMmFromLidCenter = yMmFromBodyCenter - 44;
-    const yPctLid = (yMmFromLidCenter / 26) * 100;
-    // Ajustar escala relativa porque lid tiene altura 26 vs 62
-    const scaleFactor = layer.type === 'sticker' ? (55 / 26) : (62 / 26);
-
-    if (!twin) {
-      twin = { ...layer, id: mirrorId, name: `${layer.name} (cont.)` };
-      fLid.layers.push(twin);
-    } else {
-      Object.assign(twin, layer, { id: mirrorId, name: `${layer.name} (cont.)` });
-    }
-    twin.y = Math.round(yPctLid * 10) / 10;
-    if (layer.type === 'sticker') {
-      twin.scale = Math.round(layer.scale * (Math.min(55, 62) / Math.min(55, 26)));
-    } else if (layer.type === 'image') {
-      twin.fitMode = 'contain';
-      twin.scale = Math.round(layer.scale * scaleFactor);
+    const [, fBody] = metrics.faces;
+    if (window.Studio3DEdit && window.Studio3DEdit.syncCoplanarContinuations) {
+      window.Studio3DEdit.syncCoplanarContinuations(fBody, layer);
     }
   }
 

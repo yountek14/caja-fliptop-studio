@@ -86,14 +86,22 @@
 
   function clearGizmoChildren() {
     gizmoHandles = [];
+    const disposedMats = new Set();
     while (gizmoRoot.children.length > 0) {
       const ch = gizmoRoot.children[0];
       gizmoRoot.remove(ch);
-      if (ch.geometry) ch.geometry.dispose();
-      if (ch.material) {
-        if (Array.isArray(ch.material)) ch.material.forEach(m => m.dispose());
-        else ch.material.dispose();
-      }
+      ch.traverse(obj => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach(m => {
+            if (m && !disposedMats.has(m)) {
+              disposedMats.add(m);
+              m.dispose();
+            }
+          });
+        }
+      });
     }
   }
 
@@ -1028,7 +1036,8 @@
               window.StudioAudio.onRotateChange(rounded, 5);
             }
           }
-          api.onFaceMutated([f], true);
+          const contTouched = syncCoplanarContinuations(f, lyr);
+          api.onFaceMutated([f, ...contTouched], true);
           rebuildGizmo();
         }
       }

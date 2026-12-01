@@ -1006,9 +1006,18 @@
     const zIn = document.getElementById('studio-zoom-in');
     const zOut = document.getElementById('studio-zoom-out');
     const zReset = document.getElementById('studio-zoom-reset');
-    if (zIn) zIn.onclick = () => window.StudioCanvas.zoomBy(1.18);
-    if (zOut) zOut.onclick = () => window.StudioCanvas.zoomBy(0.84);
-    if (zReset) zReset.onclick = () => window.StudioCanvas.resetZoom();
+    if (zIn) zIn.onclick = () => {
+      if (studioSubMode === 'edit3d') api.zoom3D && api.zoom3D(0.84);
+      else window.StudioCanvas.zoomBy(1.18);
+    };
+    if (zOut) zOut.onclick = () => {
+      if (studioSubMode === 'edit3d') api.zoom3D && api.zoom3D(1.18);
+      else window.StudioCanvas.zoomBy(0.84);
+    };
+    if (zReset) zReset.onclick = () => {
+      if (studioSubMode === 'edit3d') api.setCameraView && api.setCameraView('3d');
+      else window.StudioCanvas.resetZoom();
+    };
   }
 
   function applyStudioSubMode(submode) {

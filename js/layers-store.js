@@ -151,10 +151,12 @@
    * para tanto el renderizado como el bounding-box interactivo (handles).
    */
   function getLayerDrawSize(layer, faceWpx, faceHpx) {
+    const sx = layer.scaleX ?? 1;
+    const sy = layer.scaleY ?? 1;
     if (layer.type === 'image' && layer.img) {
       const scaleFactor = (layer.scale || 100) / 100;
       if (layer.crop) {
-        return { dw: faceWpx * scaleFactor, dh: faceHpx * scaleFactor };
+        return { dw: faceWpx * scaleFactor * sx, dh: faceHpx * scaleFactor * sy };
       }
       const iw = layer.img.naturalWidth || layer.img.width || 100;
       const ih = layer.img.naturalHeight || layer.img.height || 100;
@@ -163,24 +165,24 @@
         ? Math.min(faceWpx / iw, faceHpx / ih)
         : Math.max((rotMod ? faceHpx : faceWpx) / iw, (rotMod ? faceWpx : faceHpx) / ih);
       const s = baseScale * scaleFactor;
-      return { dw: iw * s, dh: ih * s };
+      return { dw: iw * s * sx, dh: ih * s * sy };
     }
     if (layer.type === 'sticker' && layer.img) {
       const iw = layer.img.naturalWidth || layer.img.width || 100;
       const ih = layer.img.naturalHeight || layer.img.height || 100;
       const targetW = Math.min(faceWpx, faceHpx) * ((layer.scale || 55) / 100);
       const ratio = ih / Math.max(1, iw);
-      return { dw: targetW, dh: targetW * ratio };
+      return { dw: targetW * sx, dh: targetW * ratio * sy };
     }
     if (layer.type === 'text') {
       const basePx = Math.max(10, (faceWpx * (layer.fontSize || 14) / 100) * ((layer.scale || 100) / 100));
       const lines = (layer.text || ' ').split('\n');
       const maxChars = Math.max(1, ...lines.map(l => l.length));
-      const estW = Math.max(basePx * 1.6, basePx * 0.62 * maxChars);
-      const estH = basePx * 1.25 * lines.length;
+      const estW = Math.max(basePx * 1.6, basePx * 0.62 * maxChars) * sx;
+      const estH = basePx * 1.25 * lines.length * sy;
       return { dw: estW, dh: estH, fontPx: basePx };
     }
-    return { dw: faceWpx * 0.4, dh: faceHpx * 0.4 };
+    return { dw: faceWpx * 0.4 * sx, dh: faceHpx * 0.4 * sy };
   }
 
   /**
@@ -241,6 +243,7 @@
           ctx.drawImage(layer.img, -dw / 2, -dh / 2, dw, dh);
         }
       } else if (layer.type === 'text') {
+        ctx.scale(layer.scaleX ?? 1, layer.scaleY ?? 1);
         const fontPx = Math.max(10, (c.width * (layer.fontSize || 14) / 100) * ((layer.scale || 100) / 100));
         ctx.font = `${layer.fontStyle || 'normal'} ${layer.fontWeight || '700'} ${fontPx}px "${layer.fontFamily || 'Inter'}", sans-serif`;
         ctx.textAlign = layer.align || 'center';

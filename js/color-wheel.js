@@ -253,8 +253,118 @@
     }
   }
 
+  /**
+   * Monta una instancia independiente de Rueda RGB interactiva en cualquier <canvas>
+   * (usada para Recolorear Stickers/Assets en el Inspector derecho).
+   */
+  function mount(canvas, initialHex = '#caa368', onColor = null) {
+    if (!canvas) return null;
+    let hex = (/^#[0-9a-fA-F]{6}$/.test(initialHex || '')) ? initialHex.toLowerCase() : '#caa368';
+    const hsv0 = hexToHsv(hex);
+    let h = hsv0.h, s = hsv0.s, v = hsv0.v;
+    let mode = null;
+
+    const draw = () => {
+      const ctx = canvas.getContext('2d');
+      const size = canvas.width;
+      const { cx, cy, outerR, innerR, boxHalf, boxSize } = getMetrics(size);
+      ctx.clearRect(0, 0, size, size);
+
+      for (let deg = 0; deg < 360; deg += 1) {
+        const a0 = ((deg - 1) * Math.PI) / 180;
+        const a1 = ((deg + 1) * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.arc(cx, cy, (outerR + innerR) / 2, a0, a1);
+        ctx.strokeStyle = `hsl(${deg}, 100%, 50%)`;
+        ctx.lineWidth = outerR - innerR;
+        ctx.stroke();
+      }
+
+      const hRad = (h * Math.PI) / 180;
+      const midR = (outerR + innerR) / 2;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(hRad) * midR, cy + Math.sin(hRad) * midR, (outerR - innerR) * 0.44, 0, Math.PI * 2);
+      ctx.fillStyle = `hsl(${h}, 100%, 50%)`;
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const bx = cx - boxHalf, by = cy - boxHalf;
+      const [hr, hg, hb] = hsvToRgb(h, 1, 1);
+      ctx.fillStyle = `rgb(${hr},${hg},${hb})`;
+      ctx.fillRect(bx, by, boxSize, boxSize);
+
+      const gW = ctx.createLinearGradient(bx, by, bx + boxSize, by);
+      gW.addColorStop(0, '#ffffff'); gW.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gW; ctx.fillRect(bx, by, boxSize, boxSize);
+
+      const gB = ctx.createLinearGradient(bx, by, bx, by + boxSize);
+      gB.addColorStop(0, 'rgba(0,0,0,0)'); gB.addColorStop(1, '#000000');
+      ctx.fillStyle = gB; ctx.fillRect(bx, by, boxSize, boxSize);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(bx, by, boxSize, boxSize);
+
+      ctx.beginPath();
+      ctx.arc(bx + s * boxSize, by + (1 - v) * boxSize, 5, 0, Math.PI * 2);
+      ctx.fillStyle = hex;
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    };
+
+    const pick = (clientX, clientY, isStart) => {
+      const rect = canvas.getBoundingClientRect();
+      const sc = canvas.width / Math.max(1, rect.width);
+      const x = (clientX - rect.left) * sc;
+      const y = (clientY - rect.top) * sc;
+      const { cx, cy, outerR, innerR, boxHalf, boxSize } = getMetrics(canvas.width);
+
+      if (isStart) {
+        const dist = Math.hypot(x - cx, y - cy);
+        if (dist >= innerR - 4 && dist <= outerR + 6) mode = 'ring';
+        else if (Math.abs(x - cx) <= boxHalf + 6 && Math.abs(y - cy) <= boxHalf + 6) mode = 'box';
+        else return;
+      }
+      if (mode === 'ring') {
+        let deg = (Math.atan2(y - cy, x - cx) * 180) / Math.PI;
+        if (deg < 0) deg += 360;
+        h = deg;
+      } else if (mode === 'box') {
+        s = Math.max(0, Math.min(1, (x - (cx - boxHalf)) / boxSize));
+        v = Math.max(0, Math.min(1, 1 - (y - (cy - boxHalf)) / boxSize));
+      } else return;
+
+      const [r, g, b] = hsvToRgb(h, s, v);
+      hex = rgbToHex(r, g, b);
+      draw();
+      if (onColor) onColor(hex);
+    };
+
+    const onMove = e => { if (mode) pick(e.clientX, e.clientY, false); };
+    const onUp = () => { mode = null; };
+    canvas.addEventListener('mousedown', e => { e.preventDefault(); pick(e.clientX, e.clientY, true); });
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+
+    draw();
+    return {
+      setHex(nextHex) {
+        if (!/^#[0-9a-fA-F]{6}$/.test(nextHex || '')) return;
+        hex = nextHex.toLowerCase();
+        const nh = hexToHsv(hex);
+        h = nh.h; s = nh.s; v = nh.v;
+        draw();
+      }
+    };
+  }
+
   window.StudioColorWheel = {
     init,
+    mount,
     setColor,
     getColor,
     onChange

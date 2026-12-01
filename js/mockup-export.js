@@ -150,19 +150,34 @@
     if (setFoldAndRender) setFoldAndRender();
 
     const stream = renderer.domElement.captureStream(30);
-    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-      ? 'video/webm;codecs=vp9'
-      : (MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm');
-    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4500000 });
+    // Priorizar MP4 (H.264/AVC1 nativo en Chrome/Edge/Safari modernos) para compatibilidad directa con WhatsApp/Reels
+    const mp4Candidates = [
+      'video/mp4;codecs=avc1.42E01E',
+      'video/mp4;codecs=avc1.4D401E',
+      'video/mp4;codecs=h264',
+      'video/mp4'
+    ];
+    const webmCandidates = [
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm'
+    ];
+    const mime = mp4Candidates.find(t => MediaRecorder.isTypeSupported(t))
+      || webmCandidates.find(t => MediaRecorder.isTypeSupported(t))
+      || '';
+    const isMp4 = mime.startsWith('video/mp4');
+    const ext = isMp4 ? 'mp4' : 'webm';
+    const recorderOpts = mime ? { mimeType: mime, videoBitsPerSecond: 5000000 } : { videoBitsPerSecond: 5000000 };
+    const recorder = new MediaRecorder(stream, recorderOpts);
     const chunks = [];
 
     recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
     recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: mime });
+      const blob = new Blob(chunks, { type: mime || (isMp4 ? 'video/mp4' : 'video/webm') });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `caja_fliptop_360_${Date.now().toString().slice(-5)}.webm`;
+      a.download = `caja_fliptop_360_${Date.now().toString().slice(-5)}.${ext}`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -180,7 +195,7 @@
 
       isRecording360 = false;
       if (window.StudioAudio) window.StudioAudio.playAction('save');
-      if (showToast) showToast('Video 360° descargado (.webm)');
+      if (showToast) showToast(`Video 360° descargado (.${ext})`);
     };
 
     const startTheta = 0.45;

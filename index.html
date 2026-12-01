@@ -20,14 +20,14 @@
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Oswald:wght@500;700&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="js/icons.js"></script>
-  <script src="js/audio-engine.js"></script>
-  <script src="js/layers-store.js"></script>
-  <script src="js/color-wheel.js"></script>
-  <script src="js/studio-canvas.js"></script>
-  <script src="js/studio-3d-edit.js"></script>
-  <script src="js/mockup-export.js"></script>
-  <script src="js/studio-ui.js"></script>
+  <script src="js/icons.js?v=3.1.3"></script>
+  <script src="js/audio-engine.js?v=3.1.2"></script>
+  <script src="js/layers-store.js?v=3.1.2"></script>
+  <script src="js/color-wheel.js?v=3.1.8"></script>
+  <script src="js/studio-canvas.js?v=3.1.2"></script>
+  <script src="js/studio-3d-edit.js?v=3.2.1"></script>
+  <script src="js/mockup-export.js?v=3.1.8"></script>
+  <script src="js/studio-ui.js?v=3.2.1"></script>
 
   <style>
     :root {
@@ -118,9 +118,18 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
         </svg>
       </div>
-      <div class="truncate">
-        <h1 class="text-xs sm:text-sm font-bold leading-tight text-stone-900 dark:text-zinc-50 truncate">Caja Flip-Top Studio <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 ml-1">v3.0</span></h1>
-        <p class="hidden md:block text-[10px] text-stone-500 dark:text-zinc-400">Estudio de Diseño 2D/3D · Escala real 1:1 mm</p>
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="truncate">
+          <h1 class="text-xs sm:text-sm font-bold leading-tight text-stone-900 dark:text-zinc-50 flex items-center gap-1.5">
+            <span class="truncate">Caja Flip-Top Studio</span>
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 shrink-0">v3.1</span>
+            <button id="shortcuts-help-btn" type="button" title="Ver atajos de teclado y controles"
+              class="inline-flex items-center justify-center w-5 h-5 rounded-full border border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-500 hover:text-white text-[11px] font-bold transition shrink-0">
+              ?
+            </button>
+          </h1>
+          <p class="hidden md:block text-[10px] text-stone-500 dark:text-zinc-400">Estudio de Diseño 2D/3D · Escala real 1:1 mm</p>
+        </div>
       </div>
     </div>
 
@@ -239,6 +248,16 @@
               + Subir Imagen a esta Cara
               <input id="drawer-upload-img-layer" type="file" accept="image/*" class="hidden" />
             </label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <label class="cursor-pointer text-center text-[10px] font-bold bg-amber-600/15 hover:bg-amber-600 hover:text-white border border-amber-500/40 text-amber-900 dark:text-amber-300 rounded-xl py-1.5 px-1.5 transition" title="Aplica 1 imagen continua cubriendo Frente Cuerpo + Frente Tapa + Frente Bolsillo como una sola cara">
+                🖼️ Frente Unido
+                <input id="drawer-upload-front-full" type="file" accept="image/*" class="hidden" />
+              </label>
+              <label class="cursor-pointer text-center text-[10px] font-bold bg-amber-600/15 hover:bg-amber-600 hover:text-white border border-amber-500/40 text-amber-900 dark:text-amber-300 rounded-xl py-1.5 px-1.5 transition" title="Aplica 1 imagen continua cubriendo Espalda Bolsillo + Espalda Tapa + Espalda Cuerpo como una sola cara">
+                🖼️ Espalda Unida
+                <input id="drawer-upload-back-full" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
             <label class="cursor-pointer text-center text-[11px] font-semibold bg-stone-100 dark:bg-zinc-800 hover:bg-stone-200 dark:hover:bg-zinc-700 border border-stone-200 dark:border-zinc-700 text-stone-700 dark:text-zinc-200 rounded-xl py-1.5 px-2 transition">
               💾 Guardar PNG en Mis Assets
               <input id="drawer-save-png-lib" type="file" accept="image/png,image/webp,image/svg+xml,image/*" class="hidden" />
@@ -493,9 +512,12 @@
               <button id="rblx-act-del" title="Eliminar capa" class="p-1.5 rounded-lg bg-stone-100 dark:bg-zinc-800 hover:bg-red-500 hover:text-white border border-stone-200 dark:border-zinc-700"><span data-icon="trash" data-size="w-[18px] h-[18px]"></span></button>
             </div>
 
-            <!-- Cara activa + Control de Tapa -->
+            <!-- Cara activa + Control de Tapa + Toggle Líneas Pliegue (L) -->
             <div class="flex items-center gap-2">
-              <span id="s3d-face-badge" class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold text-[10px] max-w-[160px] truncate">Frente</span>
+              <button id="rblx-toggle-lines" type="button" title="Mostrar/Ocultar líneas de pliegue azules y naranjas (Tecla L)" class="flex items-center gap-1 px-2 py-1 rounded-lg border border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-bold transition">
+                <span data-icon="guides" data-size="w-3.5 h-3.5"></span><span>Pliegues</span> <kbd class="opacity-60 text-[9px]">L</kbd>
+              </button>
+              <span id="s3d-face-badge" class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold text-[10px] max-w-[140px] truncate">Frente</span>
               <label class="flex items-center gap-1 text-[10px] text-stone-600 dark:text-zinc-300">
                 <span>Tapa</span>
                 <input id="s3d-lid-slider" type="range" min="0" max="110" step="1" value="0" class="w-14" />
@@ -885,6 +907,10 @@
               <span class="font-medium text-stone-700 dark:text-zinc-300">Etiquetas 3D</span>
               <input id="toggle-labels" type="checkbox" class="w-4 h-4 accent-amber-600 rounded" />
             </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="font-medium text-stone-700 dark:text-zinc-300">Líneas de pliegue azules/naranjas (Tecla L)</span>
+              <input id="toggle-fold-lines" type="checkbox" checked class="w-4 h-4 accent-amber-600 rounded" />
+            </label>
           </div>
 
           <hr class="border-stone-200 dark:border-zinc-800" />
@@ -1082,6 +1108,52 @@
 
       <!-- Grid de Stickers -->
       <div id="stickers-grid" class="flex-1 overflow-y-auto custom-scroll p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- Panel Desplegable de Atajos de Teclado (?) -->
+  <div id="shortcuts-popover" class="hidden fixed top-14 left-3 z-50 w-80 sm:w-96 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border border-stone-200 dark:border-zinc-700 shadow-2xl p-3.5 text-xs space-y-3">
+    <div class="flex items-center justify-between pb-2 border-b border-stone-200 dark:border-zinc-800">
+      <div class="flex items-center gap-1.5 font-bold text-stone-800 dark:text-zinc-100">
+        <span data-icon="help" data-size="w-4 h-4" class="text-amber-600 dark:text-amber-400"></span>
+        <span>Atajos del Estudio (v3.1)</span>
+      </div>
+      <button id="shortcuts-close-btn" type="button" class="w-6 h-6 rounded-lg hover:bg-stone-200 dark:hover:bg-zinc-800 text-stone-500">✕</button>
+    </div>
+
+    <div class="space-y-2.5 text-[11px]">
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 mb-1">Herramientas 3D</div>
+        <div class="grid grid-cols-2 gap-1 text-stone-600 dark:text-zinc-300">
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Select (cara / asset)</span><kbd class="font-mono font-bold text-stone-900 dark:text-amber-300">1</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Move (4 flechas)</span><kbd class="font-mono font-bold text-stone-900 dark:text-amber-300">2</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Scale (prop. / X-Y)</span><kbd class="font-mono font-bold text-stone-900 dark:text-amber-300">3</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Rotate (anillo 3D)</span><kbd class="font-mono font-bold text-stone-900 dark:text-amber-300">4</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md col-span-2"><span>Balde de Pintura (clic por cara)</span><kbd class="font-mono font-bold text-stone-900 dark:text-amber-300">5</kbd></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-1">Vista y Guías</div>
+        <div class="space-y-1 text-stone-600 dark:text-zinc-300">
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Mostrar / Ocultar pliegues azules y naranjas</span><kbd class="font-mono font-bold text-stone-900 dark:text-sky-300">L</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Saltar Snap (mover / rotar libre)</span><kbd class="font-mono font-bold">Mantener Alt</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Girar cámara 3D / Zoom</span><kbd class="font-mono font-bold">Clic der / Rueda</kbd></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-1">Capas y Edición</div>
+        <div class="grid grid-cols-2 gap-1 text-stone-600 dark:text-zinc-300">
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Deshacer</span><kbd class="font-mono font-bold">Ctrl+Z</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Rehacer</span><kbd class="font-mono font-bold">Ctrl+Y</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Copiar capa</span><kbd class="font-mono font-bold">Ctrl+C</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Pegar en otra cara</span><kbd class="font-mono font-bold">Ctrl+V</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Duplicar capa</span><kbd class="font-mono font-bold">Ctrl+D</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Eliminar capa</span><kbd class="font-mono font-bold">Supr</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md col-span-2"><span>Mover fino (Shift = ultra-fino)</span><kbd class="font-mono font-bold">↑ ↓ ← →</kbd></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1458,6 +1530,22 @@
       }
     }
 
+    const creaseLines3D = [];
+    function setFoldLinesVisible(visible) {
+      state.showFoldLines = !!visible;
+      creaseLines3D.forEach(l => { l.visible = state.showFoldLines; });
+      const chk = document.getElementById('toggle-fold-lines');
+      if (chk) chk.checked = state.showFoldLines;
+      const btn = document.getElementById('rblx-toggle-lines');
+      if (btn) {
+        btn.className = `flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-bold transition ${
+          state.showFoldLines
+            ? 'border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300'
+            : 'border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 text-stone-500 dark:text-zinc-400'
+        }`;
+      }
+    }
+
     function createPanel(key, role, pointsXZ, creaseSegments = [], yOffset = 0) {
       const group = new THREE.Group();
       const shape = new THREE.Shape();
@@ -1518,6 +1606,7 @@
           const line = new THREE.Line(lineGeo, mat);
           line.computeLineDistances();
           group.add(line);
+          creaseLines3D.push(line);
         });
       });
 
@@ -4047,6 +4136,49 @@
         document.getElementById('labels-layer').style.display = state.showLabels ? 'block' : 'none';
       };
       document.getElementById('labels-layer').style.display = 'none';
+
+      // Popover de Atajos (?) junto a la versión
+      const helpBtn = document.getElementById('shortcuts-help-btn');
+      const helpPop = document.getElementById('shortcuts-popover');
+      const helpClose = document.getElementById('shortcuts-close-btn');
+      if (helpBtn && helpPop) {
+        helpBtn.onclick = e => {
+          e.stopPropagation();
+          helpPop.classList.toggle('hidden');
+          if (window.StudioAudio) window.StudioAudio.playAction('click');
+        };
+        if (helpClose) helpClose.onclick = () => helpPop.classList.add('hidden');
+        document.addEventListener('click', e => {
+          if (!helpPop.classList.contains('hidden') && !helpPop.contains(e.target) && !helpBtn.contains(e.target)) {
+            helpPop.classList.add('hidden');
+          }
+        });
+        window.addEventListener('keydown', e => {
+          if (e.key === 'Escape' && !helpPop.classList.contains('hidden')) helpPop.classList.add('hidden');
+        });
+      }
+
+      // Toggle de líneas de pliegue azules/naranjas en 3D (botón, checkbox y tecla L)
+      state.showFoldLines = true;
+      const toggleFoldChk = document.getElementById('toggle-fold-lines');
+      if (toggleFoldChk) toggleFoldChk.onchange = e => setFoldLinesVisible(e.target.checked);
+      const toggleFoldBtn = document.getElementById('rblx-toggle-lines');
+      if (toggleFoldBtn) {
+        toggleFoldBtn.onclick = () => {
+          setFoldLinesVisible(!state.showFoldLines);
+          if (window.StudioAudio) window.StudioAudio.playAction('click');
+          showToast(state.showFoldLines ? 'Líneas de pliegue visibles' : 'Líneas de pliegue ocultas');
+        };
+      }
+      window.addEventListener('keydown', e => {
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'l') {
+          setFoldLinesVisible(!state.showFoldLines);
+          if (window.StudioAudio) window.StudioAudio.playAction('click');
+          showToast(state.showFoldLines ? 'Líneas de pliegue visibles (L)' : 'Líneas de pliegue ocultas (L)');
+        }
+      });
 
       // Exportación PDF y SVG
       document.getElementById('download-pdf-duplex').onclick = () => generateAndDownloadPDF(true);

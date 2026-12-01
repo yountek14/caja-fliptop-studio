@@ -41,7 +41,25 @@
     if (window.StudioIcons) window.StudioIcons.hydrate(document);
     syncAudioButton();
     syncUndoRedoButtons();
-    if (window.StudioColorWheel) window.StudioColorWheel.init('rgb-wheel-canvas');
+    if (window.StudioColorWheel) {
+      window.StudioColorWheel.init('rgb-wheel-canvas');
+      // Vincular la Rueda RGB izquierda en vivo con el asset/sticker seleccionado si tiene Recolorear activo
+      // (excepto cuando la herramienta 3D activa es Balde/Pintar, donde la rueda elige color para pintar caras)
+      window.StudioColorWheel.onChange(hex => {
+        if (window.Studio3DEdit && window.Studio3DEdit.isActive() && window.Studio3DEdit.getTool() === 'bucket') return;
+        const f = getActiveFace();
+        const lyr = getSelectedLayer();
+        if (f && lyr && lyr.type === 'sticker' && lyr.tintEnabled) {
+          lyr.tintColor = hex;
+          const hexInp = document.getElementById('ins-st-hex');
+          if (hexInp) hexInp.value = hex.toUpperCase();
+          const touched = window.Studio3DEdit ? window.Studio3DEdit.syncCoplanarContinuations(f, lyr) : [];
+          [f, ...touched].forEach(tf => api.applyFaceMaterial(tf));
+          scheduleAutosave();
+          if (window.StudioCanvas && studioSubMode !== 'edit3d') window.StudioCanvas.render();
+        }
+      });
+    }
     setAppMode('studio');
     setDrawer('assets');
     refreshAllUI();
@@ -384,6 +402,101 @@
           if (window.StudioAudio) window.StudioAudio.playAction('add');
           api.showToast(`Imagen añadida como capa en ${f.n}`);
         });
+      };
+    }
+
+    // --- ASSETS: Cubrir Frente Completo (3 caras unidas) o Espalda Completa (3 caras unidas) ---
+    function applyUnifiedWallImage(side, img, name) {
+      const st = api.getState();
+      const hasPocket = st.hasPocket;
+      const totalW = hasPocket ? (55 + 27) : 55; // 82 mm con bolsillo, 55 mm sin bolsillo
+      const totalH = 88;                         // 88 mm altura total
+
+      // Calcular recorte "cover" proporcional de la imagen sobre totalW × totalH
+      const iw = img.naturalWidth || img.width || 100;
+      const ih = img.naturalHeight || img.height || 100;
+      const imgRatio = iw / ih;
+      const wallRatio = totalW / totalH;
+      let cu0 = 0, cv0 = 0, cu1 = 1, cv1 = 1;
+      if (imgRatio > wallRatio) {
+        const usedW = wallRatio / imgRatio;
+        cu0 = (1 - usedW) / 2;
+        cu1 = 1 - cu0;
+      } else {
+        const usedH = imgRatio / wallRatio;
+        cv0 = (1 - usedH) / 2;
+        cv1 = 1 - cv0;
+      }
+      const mapCrop = (x0, y0, x1, y1) => [
+        cu0 + (x0 / totalW) * (cu1 - cu0),
+        cv0 + (y0 / totalH) * (cv1 - cv0),
+        cu0 + (x1 / totalW) * (cu1 - cu0),
+        cv0 + (y1 / totalH) * (cv1 - cv0)
+      ];
+
+      // Coordenadas exactas (en mm desde esquina sup-izq de la pared completa)
+      const specs = side === 'back'
+        ? (hasPocket
+            ? [
+                { k: 'pocketBack', rect: [0, 5, 27, 88] },
+                { k: 'lidBack',    rect: [27, 0, 82, 22] },
+                { k: 'back',       rect: [27, 22, 82, 88] }
+              ]
+            : [
+                { k: 'lidBack',    rect: [0, 0, 55, 22] },
+                { k: 'back',       rect: [0, 22, 55, 88] }
+              ])
+        : (hasPocket
+            ? [
+                { k: 'lidFront',    rect: [0, 0, 55, 26] },
+                { k: 'front',       rect: [0, 26, 55, 88] },
+                { k: 'pocketFront', rect: [55, 5, 82, 88] }
+              ]
+            : [
+                { k: 'lidFront',    rect: [0, 0, 55, 26] },
+                { k: 'front',       rect: [0, 26, 55, 88] }
+              ]);
+
+      api.pushHistory();
+      window.StudioLayers.extractPaletteFromImage(img, 5);
+      const faces = api.getExternalFaces();
+      const updated = [];
+      specs.forEach(({ k, rect }) => {
+        const f = faces.find(x => x.k === k);
+        if (!f) return;
+        window.StudioLayers.ensureFaceLayers(f);
+        const lyr = window.StudioLayers.createImageLayer(img, {
+          name: `${name} (${side === 'back' ? 'Espalda' : 'Frente'})`,
+          fitMode: 'cover',
+          crop: mapCrop(...rect)
+        });
+        f.layers.push(lyr);
+        api.applyFaceMaterial(f);
+        updated.push(f);
+      });
+      api.updateCoverageUI();
+      refreshAllUI();
+      scheduleAutosave();
+      if (window.StudioAudio) window.StudioAudio.playAction('add');
+      api.showToast(side === 'back'
+        ? `Imagen unida en toda la Espalda (${updated.length} caras)`
+        : `Imagen unida en todo el Frente (${updated.length} caras)`);
+    }
+
+    const upFrontFull = document.getElementById('drawer-upload-front-full');
+    if (upFrontFull) {
+      upFrontFull.onchange = e => {
+        const file = e.target.files[0]; e.target.value = '';
+        if (!file) return;
+        api.loadImageFile(file, img => applyUnifiedWallImage('front', img, file.name.replace(/\.[^.]+$/, '')));
+      };
+    }
+    const upBackFull = document.getElementById('drawer-upload-back-full');
+    if (upBackFull) {
+      upBackFull.onchange = e => {
+        const file = e.target.files[0]; e.target.value = '';
+        if (!file) return;
+        api.loadImageFile(file, img => applyUnifiedWallImage('back', img, file.name.replace(/\.[^.]+$/, '')));
       };
     }
 
@@ -1063,7 +1176,8 @@
         row.querySelector('.lyr-vis').onclick = () => {
           api.pushHistory();
           lyr.visible = lyr.visible === false ? true : false;
-          api.applyFaceMaterial(f);
+          const touched = window.Studio3DEdit ? window.Studio3DEdit.syncCoplanarContinuations(f, lyr) : [];
+          [f, ...touched].forEach(tf => api.applyFaceMaterial(tf));
           refreshAllUI();
         };
         row.querySelector('.lyr-lock').onclick = () => {
@@ -1081,9 +1195,10 @@
         };
         row.querySelector('.lyr-del').onclick = () => {
           api.pushHistory();
+          const cleaned = window.Studio3DEdit ? window.Studio3DEdit.cleanupContinuations(lyr.id) : [];
           f.layers.splice(i, 1);
           if (selectedLayerId === lyr.id) selectedLayerId = f.layers.length ? f.layers[f.layers.length - 1].id : null;
-          api.applyFaceMaterial(f);
+          [...new Set([f, ...cleaned])].forEach(tf => api.applyFaceMaterial(tf));
           api.updateCoverageUI();
           refreshAllUI();
           if (window.StudioAudio) window.StudioAudio.playAction('delete');
@@ -1110,17 +1225,22 @@
       }
     }
 
-    // Fila fija de Capa Base (Fondo)
+    // Fila fija de Capa Base (Fondo) — se resalta cuando no hay ningún asset seleccionado
+    const bgSelected = !selectedLayerId;
     const bgRow = document.createElement('div');
-    bgRow.className = 'mt-1.5 flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border border-stone-200/60 dark:border-zinc-800 bg-stone-100/70 dark:bg-zinc-900/60 text-[10px] text-stone-500 dark:text-zinc-400 cursor-pointer hover:border-amber-500/50 transition';
+    bgRow.className = `mt-1.5 flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-[10px] cursor-pointer transition ${
+      bgSelected
+        ? 'border-sky-500 bg-sky-500/15 text-sky-900 dark:text-sky-200 font-semibold'
+        : 'border-stone-200/60 dark:border-zinc-800 bg-stone-100/70 dark:bg-zinc-900/60 text-stone-500 dark:text-zinc-400 hover:border-amber-500/50'
+    }`;
     bgRow.innerHTML = `
       <span class="flex items-center gap-1.5">
         <span class="w-3.5 h-3.5 rounded border border-stone-400/50 inline-block" style="background:${f.fillColor || '#d4a373'}"></span>
         <span>Fondo base (${f.fillColor || 'Cartón Kraft'})</span>
       </span>
-      <span class="text-[9px] text-amber-600 dark:text-amber-400 font-semibold">Editar</span>
+      <span class="text-[9px] text-amber-600 dark:text-amber-400 font-semibold">${bgSelected ? 'Activo' : 'Seleccionar'}</span>
     `;
-    bgRow.onclick = () => setDrawer('bg');
+    bgRow.onclick = () => selectLayer(null);
     listEl.appendChild(bgRow);
   }
 
@@ -1132,7 +1252,13 @@
     const lyr = getSelectedLayer();
 
     if (!lyr) {
-      box.innerHTML = `<div class="text-[11px] text-stone-400 dark:text-zinc-500 py-4 text-center">Selecciona una capa arriba o haz clic en el lienzo para ajustar sus propiedades.</div>`;
+      box.innerHTML = `
+        <div class="space-y-2.5 text-[11px] text-stone-600 dark:text-zinc-300">
+          <div class="rounded-lg p-2.5 bg-sky-500/10 border border-sky-500/30">
+            <div class="font-bold text-sky-800 dark:text-sky-300">Fondo seleccionado: ${f.n}</div>
+            <div class="text-[10px] text-stone-500 dark:text-zinc-400 mt-0.5">Usa la <strong>Rueda RGB</strong> de la izquierda y pulsa <em>Solo esta Cara</em> o <em>Pintar Toda la Caja</em>, o haz clic sobre un asset en 3D para editarlo.</div>
+          </div>
+        </div>`;
       return;
     }
 
@@ -1155,19 +1281,23 @@
         </div>
       `;
     } else if (lyr.type === 'sticker') {
+      const curTint = lyr.tintColor || '#caa368';
       extraHtml = `
-        <div class="flex items-center justify-between gap-2 pb-2 border-b border-stone-200 dark:border-zinc-700/80 text-[11px]">
-          <label class="flex items-center gap-1.5 cursor-pointer font-medium">
-            <input id="ins-st-tint" type="checkbox" ${lyr.tintEnabled ? 'checked' : ''} class="w-3.5 h-3.5 accent-amber-600 rounded" />
-            <span>Recolorear</span>
-          </label>
-          <div class="flex items-center gap-1">
-            <button data-c="#ffffff" class="ins-sw w-4 h-4 rounded-full border border-stone-400 bg-white"></button>
-            <button data-c="#caa368" class="ins-sw w-4 h-4 rounded-full border border-stone-400 bg-[#caa368]"></button>
-            <button data-c="#84cc16" class="ins-sw w-4 h-4 rounded-full border border-stone-400 bg-[#84cc16]"></button>
-            <button data-c="#ef4444" class="ins-sw w-4 h-4 rounded-full border border-stone-400 bg-[#ef4444]"></button>
-            <input id="ins-st-color" type="color" value="${lyr.tintColor || '#caa368'}" class="w-6 h-5 rounded cursor-pointer bg-transparent" />
+        <div class="space-y-1.5 pb-2.5 mb-1 border-b border-stone-200 dark:border-zinc-700/80 text-[11px]">
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-stone-700 dark:text-zinc-200">
+              <input id="ins-st-tint" type="checkbox" ${lyr.tintEnabled ? 'checked' : ''} class="w-3.5 h-3.5 accent-amber-600 rounded" />
+              <span>Recolorear Asset</span>
+            </label>
+            <div class="flex items-center gap-1">
+              <button data-c="#ffffff" class="ins-sw w-4 h-4 rounded-full border border-stone-400 bg-white" title="Blanco"></button>
+              <button data-c="#caa368" class="ins-sw w-4 h-4 rounded-full border border-stone-400 bg-[#caa368]" title="Dorado"></button>
+              <button data-c="#84cc16" class="ins-sw w-4 h-4 rounded-full border border-stone-400 bg-[#84cc16]" title="Verde"></button>
+              <button data-c="#ef4444" class="ins-sw w-4 h-4 rounded-full border border-stone-400 bg-[#ef4444]" title="Rojo"></button>
+              <input id="ins-st-hex" type="text" value="${curTint.toUpperCase()}" maxlength="7" class="w-14 text-[10px] font-mono font-bold text-center rounded border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1 py-0.5 text-stone-800 dark:text-zinc-100" />
+            </div>
           </div>
+          <div class="text-[10px] text-stone-400 dark:text-zinc-500">Usa la <strong>Rueda RGB</strong> de la izquierda para cambiar el color en vivo.</div>
         </div>
       `;
     }
@@ -1179,6 +1309,16 @@
           <div class="flex justify-between"><span>Tamaño / Escala</span><span id="ins-scale-v" class="font-bold text-amber-700 dark:text-amber-300">${Math.round(lyr.scale)}%</span></div>
           <input id="ins-scale" type="range" min="${minS}" max="${maxS}" step="1" value="${Math.round(lyr.scale)}" class="w-full" />
         </label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block">
+            <div class="flex justify-between"><span>Ancho (X)</span><span id="ins-sx-v">${Math.round((lyr.scaleX ?? 1) * 100)}%</span></div>
+            <input id="ins-sx" type="range" min="25" max="300" step="1" value="${Math.round((lyr.scaleX ?? 1) * 100)}" class="w-full" />
+          </label>
+          <label class="block">
+            <div class="flex justify-between"><span>Alto (Y)</span><span id="ins-sy-v">${Math.round((lyr.scaleY ?? 1) * 100)}%</span></div>
+            <input id="ins-sy" type="range" min="25" max="300" step="1" value="${Math.round((lyr.scaleY ?? 1) * 100)}" class="w-full" />
+          </label>
+        </div>
         <div class="grid grid-cols-2 gap-2">
           <label class="block">
             <div class="flex justify-between"><span>Pos X</span><span id="ins-x-v">${Math.round(lyr.x)}</span></div>
@@ -1207,7 +1347,8 @@
     `;
 
     const applyUpdate = () => {
-      api.applyFaceMaterial(f);
+      const touched = window.Studio3DEdit ? window.Studio3DEdit.syncCoplanarContinuations(f, lyr) : [];
+      [f, ...touched].forEach(tf => api.applyFaceMaterial(tf));
       scheduleAutosave();
       if (window.StudioCanvas && studioSubMode !== 'edit3d') window.StudioCanvas.render();
       if (window.Studio3DEdit && studioSubMode === 'edit3d') window.Studio3DEdit.rebuildGizmo();
@@ -1221,6 +1362,26 @@
       lyr.scale = val;
       document.getElementById('ins-scale-v').textContent = `${val}%`;
       if (window.StudioAudio) window.StudioAudio.onScaleChange(val, minS, maxS, 2);
+      applyUpdate();
+    };
+
+    const sxSlider = document.getElementById('ins-sx');
+    sxSlider.onmousedown = () => { api.pushHistory(); window.StudioAudio.resetScaleTracker(Math.round((lyr.scaleX ?? 1) * 100)); };
+    sxSlider.oninput = e => {
+      const val = +e.target.value;
+      lyr.scaleX = val / 100;
+      document.getElementById('ins-sx-v').textContent = `${val}%`;
+      if (window.StudioAudio) window.StudioAudio.onScaleChange(val, 25, 300, 3);
+      applyUpdate();
+    };
+
+    const sySlider = document.getElementById('ins-sy');
+    sySlider.onmousedown = () => { api.pushHistory(); window.StudioAudio.resetScaleTracker(Math.round((lyr.scaleY ?? 1) * 100)); };
+    sySlider.oninput = e => {
+      const val = +e.target.value;
+      lyr.scaleY = val / 100;
+      document.getElementById('ins-sy-v').textContent = `${val}%`;
+      if (window.StudioAudio) window.StudioAudio.onScaleChange(val, 25, 300, 3);
       applyUpdate();
     };
 
@@ -1274,10 +1435,41 @@
       document.getElementById('ins-text-scolor').oninput = e => { lyr.strokeColor = e.target.value; lyr.strokeEnabled = true; applyUpdate(); };
       document.getElementById('ins-text-shadow').onchange = e => { lyr.shadowEnabled = e.target.checked; applyUpdate(); };
     } else if (lyr.type === 'sticker') {
-      document.getElementById('ins-st-tint').onchange = e => { lyr.tintEnabled = e.target.checked; applyUpdate(); };
-      document.getElementById('ins-st-color').oninput = e => { lyr.tintColor = e.target.value; lyr.tintEnabled = true; document.getElementById('ins-st-tint').checked = true; applyUpdate(); };
+      const hexInp = document.getElementById('ins-st-hex');
+      if (lyr.tintEnabled && lyr.tintColor && window.StudioColorWheel) {
+        window.StudioColorWheel.setColor(lyr.tintColor, true);
+      }
+
+      document.getElementById('ins-st-tint').onchange = e => {
+        lyr.tintEnabled = e.target.checked;
+        if (lyr.tintEnabled && window.StudioColorWheel) {
+          lyr.tintColor = window.StudioColorWheel.getColor();
+          if (hexInp) hexInp.value = lyr.tintColor.toUpperCase();
+        }
+        applyUpdate();
+      };
+      if (hexInp) {
+        hexInp.onchange = e => {
+          let v = e.target.value.trim();
+          if (!v.startsWith('#')) v = '#' + v;
+          if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+            lyr.tintColor = v.toLowerCase();
+            lyr.tintEnabled = true;
+            document.getElementById('ins-st-tint').checked = true;
+            if (window.StudioColorWheel) window.StudioColorWheel.setColor(lyr.tintColor, true);
+            applyUpdate();
+          }
+        };
+      }
       box.querySelectorAll('.ins-sw').forEach(b => {
-        b.onclick = () => { lyr.tintColor = b.dataset.c; lyr.tintEnabled = true; renderInspectorPanel(); applyUpdate(); };
+        b.onclick = () => {
+          lyr.tintColor = b.dataset.c;
+          lyr.tintEnabled = true;
+          document.getElementById('ins-st-tint').checked = true;
+          if (hexInp) hexInp.value = lyr.tintColor.toUpperCase();
+          if (window.StudioColorWheel) window.StudioColorWheel.setColor(lyr.tintColor, true);
+          applyUpdate();
+        };
       });
     }
   }
@@ -1377,9 +1569,10 @@
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
         api.pushHistory();
+        const cleaned = window.Studio3DEdit ? window.Studio3DEdit.cleanupContinuations(lyr.id) : [];
         f.layers = f.layers.filter(l => l.id !== lyr.id);
         selectedLayerId = f.layers.length ? f.layers[f.layers.length - 1].id : null;
-        api.applyFaceMaterial(f);
+        [...new Set([f, ...cleaned])].forEach(tf => api.applyFaceMaterial(tf));
         api.updateCoverageUI();
         refreshAllUI();
         if (window.StudioAudio) window.StudioAudio.playAction('delete');
@@ -1428,6 +1621,14 @@
         const si = document.getElementById('ins-scale');
         if (sv) sv.textContent = `${Math.round(lyr.scale)}%`;
         if (si) si.value = Math.round(lyr.scale);
+        const sxv = document.getElementById('ins-sx-v');
+        const sxi = document.getElementById('ins-sx');
+        if (sxv) sxv.textContent = `${Math.round((lyr.scaleX ?? 1) * 100)}%`;
+        if (sxi) sxi.value = Math.round((lyr.scaleX ?? 1) * 100);
+        const syv = document.getElementById('ins-sy-v');
+        const syi = document.getElementById('ins-sy');
+        if (syv) syv.textContent = `${Math.round((lyr.scaleY ?? 1) * 100)}%`;
+        if (syi) syi.value = Math.round((lyr.scaleY ?? 1) * 100);
         const xv = document.getElementById('ins-x-v');
         const xi = document.getElementById('ins-x');
         if (xv) xv.textContent = Math.round(lyr.x);

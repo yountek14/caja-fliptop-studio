@@ -17,6 +17,7 @@
     active: false,
     tool: 'move',           // 'select' | 'move' | 'scale' | 'rotate' | 'bucket'
     precisionMode: false,   // true = sensibilidad 0.25x + pasos decimales milimétricos
+    showDims: false,        // true = muestra cotas reales en cm sobre los lados de la cara seleccionada
     snapMoveEnabled: true,
     snapMoveMm: 1,          // 0 (libre), 1, 2, 5 mm
     snapRotEnabled: true,
@@ -38,6 +39,9 @@
   let gizmoRoot = null;
   let gizmoParentPanel = null;
   let gizmoHandles = []; // meshes clickeables del gizmo con userData.handleType
+  let dimAnchorW = null; // Vector3 local para proyectar etiqueta de ancho en cm
+  let dimAnchorH = null; // Vector3 local para proyectar etiqueta de alto en cm
+  const _dimProj = new THREE.Vector3();
 
   function init(bridgeApi) {
     api = bridgeApi;
@@ -201,6 +205,45 @@
       }
       edgesGeo.dispose();
       gizmoRoot.add(frameGroup);
+    }
+
+    // 0B. COTAS 3D DE DIMENSIONES REALES EN CM (si state3D.showDims está activo)
+    dimAnchorW = null;
+    dimAnchorH = null;
+    if (state3D.showDims && f.b) {
+      const [bx0, bx1, by0, by1] = f.b;
+      const off = 4.2; // separación visual desde los bordes de la cara (mm)
+      const tick = 1.6;
+      const yDim = normalSign * 1.1;
+      const dimMat = makeLineMat(0x22d3ee);
+
+      // Cota Horizontal (Ancho real f.w en cm) sobre el borde superior (z = -by1 - off)
+      const zTop = -(by1 + off);
+      const wLine = new THREE.LineSegments(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(bx0, yDim, zTop), new THREE.Vector3(bx1, yDim, zTop),
+          new THREE.Vector3(bx0, yDim, zTop - tick), new THREE.Vector3(bx0, yDim, zTop + tick),
+          new THREE.Vector3(bx1, yDim, zTop - tick), new THREE.Vector3(bx1, yDim, zTop + tick)
+        ]),
+        dimMat
+      );
+      wLine.renderOrder = 997;
+      gizmoRoot.add(wLine);
+      dimAnchorW = new THREE.Vector3((bx0 + bx1) / 2, yDim, zTop - 2.5);
+
+      // Cota Vertical (Alto real f.h en cm) al costado derecho (x = bx1 + off)
+      const xSide = bx1 + off;
+      const hLine = new THREE.LineSegments(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(xSide, yDim, -by0), new THREE.Vector3(xSide, yDim, -by1),
+          new THREE.Vector3(xSide - tick, yDim, -by0), new THREE.Vector3(xSide + tick, yDim, -by0),
+          new THREE.Vector3(xSide - tick, yDim, -by1), new THREE.Vector3(xSide + tick, yDim, -by1)
+        ]),
+        dimMat
+      );
+      hLine.renderOrder = 997;
+      gizmoRoot.add(hLine);
+      dimAnchorH = new THREE.Vector3(xSide + 3.0, yDim, -(by0 + by1) / 2);
     }
 
     if (!lyr || lyr.visible === false) return;
@@ -403,6 +446,10 @@
     if (precBtn) {
       precBtn.onclick = () => togglePrecisionMode();
     }
+    const dimsBtn = document.getElementById('rblx-toggle-dims');
+    if (dimsBtn) {
+      dimsBtn.onclick = () => toggleDims();
+    }
 
     const snapMChk = document.getElementById('rblx-snap-move-chk');
     const snapMSel = document.getElementById('rblx-snap-move-val');
@@ -512,6 +559,71 @@
     }
   }
 
+  function toggleDims(forceVal) {
+    state3D.showDims = typeof forceVal === 'boolean' ? forceVal : !state3D.showDims;
+    rebuildGizmo();
+    syncOverlayUI();
+    updateDimensionLabels();
+    if (window.StudioAudio) window.StudioAudio.playAction('click');
+    if (api && api.showToast) {
+      api.showToast(state3D.showDims ? 'Cotas reales en cm activadas (M)' : 'Cotas reales ocultas');
+    }
+  }
+
+  function updateDimensionLabels() {
+    const layerEl = document.getElementById('s3d-dims-layer');
+    const elW = document.getElementById('s3d-dim-w');
+    const elH = document.getElementById('s3d-dim-h');
+    const elLyr = document.getElementById('s3d-dim-layer');
+    if (!layerEl || !elW || !elH) return;
+
+    if (!state3D.active || !state3D.showDims || !gizmoParentPanel || !api) {
+      layerEl.classList.add('hidden');
+      return;
+    }
+
+    const f = api.getActiveFace();
+    const dom = api.getRendererDom();
+    const camera = api.getCamera();
+    if (!f || !dom || !camera) { layerEl.classList.add('hidden'); return; }
+
+    const wrap = document.getElementById('studio-3d-edit-wrap');
+    const domRect = dom.getBoundingClientRect();
+    const wrapRect = wrap ? wrap.getBoundingClientRect() : domRect;
+    const offX = domRect.left - wrapRect.left;
+    const offY = domRect.top - wrapRect.top;
+
+    layerEl.classList.remove('hidden');
+    gizmoParentPanel.updateWorldMatrix(true, false);
+
+    const place = (el, localVec, text) => {
+      if (!localVec) { el.classList.add('hidden'); return; }
+      _dimProj.copy(localVec).applyMatrix4(gizmoParentPanel.matrixWorld).project(camera);
+      if (_dimProj.z > 1) { el.classList.add('hidden'); return; }
+      el.classList.remove('hidden');
+      el.textContent = text;
+      el.style.left = `${offX + (_dimProj.x * 0.5 + 0.5) * domRect.width}px`;
+      el.style.top = `${offY + (-_dimProj.y * 0.5 + 0.5) * domRect.height}px`;
+    };
+
+    const wCm = (f.w / 10).toFixed(1).replace(/\.0$/, '');
+    const hCm = (f.h / 10).toFixed(1).replace(/\.0$/, '');
+    place(elW, dimAnchorW, `↔ ${wCm} cm (${f.w} mm)`);
+    place(elH, dimAnchorH, `↕ ${hCm} cm (${f.h} mm)`);
+
+    // Mostrar también el tamaño físico real en cm del asset seleccionado
+    if (elLyr) {
+      const lyr = api.getSelectedLayer();
+      if (lyr && lyr.visible !== false) {
+        const { dw, dh } = window.StudioLayers.getLayerDrawSize(lyr, f.w, f.h);
+        elLyr.classList.remove('hidden');
+        elLyr.textContent = `Asset real: ${(dw / 10).toFixed(1)} × ${(dh / 10).toFixed(1)} cm`;
+      } else {
+        elLyr.classList.add('hidden');
+      }
+    }
+  }
+
   function setupKeyboardTools() {
     window.addEventListener('keydown', e => {
       if (!isEditingActive()) return;
@@ -524,12 +636,22 @@
       else if (e.key === '4') { setTool('rotate'); if (window.StudioAudio) window.StudioAudio.playAction('click'); }
       else if (e.key === '5') { setTool('bucket'); if (window.StudioAudio) window.StudioAudio.playAction('click'); }
       else if (e.key.toLowerCase() === 'p') { togglePrecisionMode(); }
+      else if (e.key.toLowerCase() === 'm') { toggleDims(); }
     });
   }
 
   function syncOverlayUI() {
     const bar = document.getElementById('studio-3d-ribbon');
     if (bar) bar.classList.toggle('hidden', !state3D.active);
+
+    const dimsBtn = document.getElementById('rblx-toggle-dims');
+    if (dimsBtn) {
+      dimsBtn.className = `flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-bold transition ${
+        state3D.showDims
+          ? 'border-cyan-500/60 bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 shadow-sm'
+          : 'border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-300 hover:border-amber-500'
+      }`;
+    }
 
     const precBtn = document.getElementById('rblx-precision-btn');
     if (precBtn) {
@@ -1144,6 +1266,8 @@
     getTool: () => state3D.tool,
     togglePrecisionMode,
     isPrecisionMode: () => state3D.precisionMode,
+    toggleDims,
+    updateDimensionLabels,
     rebuildGizmo,
     syncOverlayUI,
     syncCoplanarContinuations,

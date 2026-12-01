@@ -20,13 +20,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&family=Oswald:wght@500;700&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="js/icons.js?v=3.2.4"></script>
+  <script src="js/icons.js?v=3.2.5"></script>
   <script src="js/audio-engine.js?v=3.2.2"></script>
   <script src="js/layers-store.js?v=3.2.4"></script>
   <script src="js/color-wheel.js?v=3.2.2"></script>
   <script src="js/crop-tool.js?v=3.2.4"></script>
   <script src="js/studio-canvas.js?v=3.2.2"></script>
-  <script src="js/studio-3d-edit.js?v=3.2.3"></script>
+  <script src="js/studio-3d-edit.js?v=3.2.5"></script>
   <script src="js/mockup-export.js?v=3.2.2"></script>
   <script src="js/studio-ui.js?v=3.2.4"></script>
 
@@ -534,10 +534,13 @@
               <button id="rblx-act-del" title="Eliminar capa" class="p-1.5 rounded-lg bg-stone-100 dark:bg-zinc-800 hover:bg-red-500 hover:text-white border border-stone-200 dark:border-zinc-700"><span data-icon="trash" data-size="w-[18px] h-[18px]"></span></button>
             </div>
 
-            <!-- Cara activa + Control de Tapa + Toggle Líneas Pliegue (L) -->
-            <div class="flex items-center gap-2">
+            <!-- Cara activa + Control de Tapa + Toggle Pliegues (L) + Cotas cm (M) -->
+            <div class="flex items-center gap-1.5">
               <button id="rblx-toggle-lines" type="button" title="Mostrar/Ocultar líneas de pliegue azules y naranjas (Tecla L)" class="flex items-center gap-1 px-2 py-1 rounded-lg border border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-bold transition">
                 <span data-icon="guides" data-size="w-3.5 h-3.5"></span><span>Pliegues</span> <kbd class="opacity-60 text-[9px]">L</kbd>
+              </button>
+              <button id="rblx-toggle-dims" type="button" title="Mostrar medidas reales en cm de los lados de la cara seleccionada (Tecla M)" class="flex items-center gap-1 px-2 py-1 rounded-lg border border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 text-stone-600 dark:text-zinc-300 hover:border-amber-500 text-[10px] font-bold transition">
+                <span data-icon="ruler" data-size="w-3.5 h-3.5"></span><span>Cotas</span> <kbd class="opacity-60 text-[9px]">M</kbd>
               </button>
               <span id="s3d-face-badge" class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold text-[10px] max-w-[140px] truncate">Frente</span>
               <label class="flex items-center gap-1 text-[10px] text-stone-600 dark:text-zinc-300">
@@ -549,6 +552,13 @@
           </div>
 
           <div id="studio-3d-edit-host" class="relative flex-1 w-full min-h-0"></div>
+
+          <!-- Capa de etiquetas flotantes de Cotas reales en cm (Tecla M) -->
+          <div id="s3d-dims-layer" class="hidden absolute inset-0 pointer-events-none overflow-hidden z-10">
+            <div id="s3d-dim-w" class="hidden absolute -translate-x-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-zinc-900/90 text-cyan-300 border border-cyan-400/60 text-[11px] font-mono font-bold shadow-lg whitespace-nowrap"></div>
+            <div id="s3d-dim-h" class="hidden absolute -translate-x-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-zinc-900/90 text-cyan-300 border border-cyan-400/60 text-[11px] font-mono font-bold shadow-lg whitespace-nowrap"></div>
+            <div id="s3d-dim-layer" class="hidden absolute top-14 right-3 px-2.5 py-1 rounded-lg bg-zinc-900/90 text-amber-300 border border-amber-400/50 text-[11px] font-mono font-semibold shadow-lg whitespace-nowrap"></div>
+          </div>
 
           <!-- Enfocador de Cámara 1-Clic en Editar 3D (estilo Blender / Pacdora) -->
           <div class="absolute bottom-3 right-3 z-20 flex items-center gap-1 px-2 py-1 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border border-stone-200/80 dark:border-zinc-700 shadow-md text-[10px] font-semibold">
@@ -1198,6 +1208,7 @@
         <div class="text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-1">Vista y Guías</div>
         <div class="space-y-1 text-stone-600 dark:text-zinc-300">
           <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Modo Precisión milimétrica (0.25×)</span><kbd class="font-mono font-bold text-emerald-600 dark:text-emerald-300">P</kbd></div>
+          <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Mostrar / Ocultar medidas reales en cm (Cotas)</span><kbd class="font-mono font-bold text-amber-600 dark:text-amber-300">M</kbd></div>
           <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Mostrar / Ocultar pliegues azules y naranjas</span><kbd class="font-mono font-bold text-stone-900 dark:text-sky-300">L</kbd></div>
           <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Saltar Snap (mover / rotar libre)</span><kbd class="font-mono font-bold">Mantener Alt</kbd></div>
           <div class="flex justify-between bg-stone-100/80 dark:bg-zinc-800/70 px-2 py-1 rounded-md"><span>Girar cámara 3D / Zoom</span><kbd class="font-mono font-bold">Clic der / Rueda</kbd></div>
@@ -4447,6 +4458,9 @@
         renderer.render(scene, camera);
         if (!document.getElementById('pane-3d').classList.contains('hidden')) {
           updateProjectedLabels();
+        }
+        if (window.Studio3DEdit && window.Studio3DEdit.isActive()) {
+          window.Studio3DEdit.updateDimensionLabels();
         }
       }
     }
